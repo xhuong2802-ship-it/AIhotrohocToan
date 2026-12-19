@@ -218,7 +218,7 @@ def check_derivative(expression, student_answer):
             'error_type': error_type,
             'student_answer': student_display,
             'correct_answer': correct_display,
-            'message': 'Đap án chưa chính xác. Hãy kiểm tra lại!'
+            'message': 'Đáp án chưa chính xác. Hãy kiểm tra lại!'
         }
 
     except Exception as e:
