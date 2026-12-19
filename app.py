@@ -1,5 +1,37 @@
 import streamlit as st
+import sympy as sp
+from sympy.parsing.sympy_parser import parse_expr, standard_transformations, implicit_multiplication_application
 from model import check_derivative
+
+# Hàm kiểm tra tính hợp lệ cho cả đề bài f(x) và bài làm f'(x)
+def kiem_tra_bieu_thuc(input_str, ten_o="Đề bài"):
+    # 1. Bắt lỗi viết hoa chữ X (VD: 3x^2+6X hoặc 6X+6)
+    if "X" in input_str:
+        return False, f"⚠️ {ten_o} có chứa chữ 'X' viết hoa. Hệ thống chỉ nhận biến 'x' viết thường, vui lòng kiểm tra lại!"
+
+    clean_str = input_str.replace("^", "**")
+    transformations = standard_transformations + (implicit_multiplication_application,)
+
+    # 2. Bắt lỗi sai cú pháp toán học (dư dấu, thiếu ngoặc...)
+    try:
+        expr = parse_expr(clean_str, transformations=transformations)
+    except Exception:
+        return False, f"⚠️ {ten_o} sai cú pháp toán học (dư dấu phép tính hoặc thiếu ngoặc). Vui lòng kiểm tra lại!"
+
+    # 3. Bắt lỗi nhập biến lạ (chỉ cho phép biến x hoặc hằng số)
+    x = sp.Symbol('x')
+    cac_bien = expr.free_symbols
+    if not cac_bien.issubset({x}):
+        bien_la = [str(b) for b in cac_bien if b != x]
+        return False, f"⚠️ {ten_o} chứa ký tự/biến không hợp lệ ({', '.join(bien_la)}). Vui lòng kiểm tra lại với biến x!"
+
+    # 4. Bắt lỗi gõ sai tên hàm (VD: sinn(x), coss(x))
+    ham_cho_phep = {sp.sin, sp.cos, sp.tan, sp.cot, sp.log, sp.exp, sp.sqrt, sp.asin, sp.acos, sp.atan}
+    for func in expr.atoms(sp.Function):
+        if type(func) not in ham_cho_phep:
+            return False, f"⚠️ {ten_o} có tên hàm '{func.func}' không đúng cú pháp. Vui lòng kiểm tra lại!"
+
+    return True, expr
 
 # Cấu hình tiêu đề và biểu tượng trang web
 st.set_page_config(
@@ -47,7 +79,19 @@ if st.button("🔍 Kiểm tra kết quả", type="primary", use_container_width=
     if not expression.strip() or not student_answer.strip():
         st.warning("⚠️ Vui lòng nhập đầy đủ cả hàm số f(x) và đáp án đạo hàm f'(x)!")
     else:
-        # Gọi hàm xử lý từ file model.py của bạn
+        # 1. Kiểm tra cú pháp ô đề bài f(x)
+        de_hop_le, thong_bao_de = kiem_tra_bieu_thuc(expression, "Đề bài hàm số f(x)")
+        if not de_hop_le:
+            st.warning(thong_bao_de)
+            st.stop()
+
+        # 2. Kiểm tra cú pháp ô bài làm f'(x)
+        bai_hop_le, thong_bao_bai = kiem_tra_bieu_thuc(student_answer, "Bài làm đạo hàm f'(x)")
+        if not bai_hop_le:
+            st.warning(thong_bao_bai)
+            st.stop()
+
+        # 3. Cả hai ô đều đúng cú pháp -> Tiến hành chấm bài và phân loại lỗi
         result = check_derivative(expression, student_answer)
         
         st.markdown("---")
@@ -60,7 +104,7 @@ if st.button("🔍 Kiểm tra kết quả", type="primary", use_container_width=
             st.write(f"**Đáp án tham chiếu:** `{result['correct_answer']}`")
             st.balloons() # Hiệu ứng chúc mừng nhẹ
             
-        # Trường hợp 2: Đáp án sai hoặc lỗi cú pháp
+        # Trường hợp 2: Đáp án sai
         else:
             st.error(f"❌ **{result['message']}**")
             
@@ -75,4 +119,5 @@ if st.button("🔍 Kiểm tra kết quả", type="primary", use_container_width=
                 if result['correct_answer'] is not None:
                     st.success(f"**Đáp án đúng tham chiếu:**\n\n`{result['correct_answer']}`")
                 else:
-                    st.error("**Đáp án đúng tham chiếu:**\n\nKhông thể tính do lỗi cú pháp đề bài")
+                    st.error("**Đáp án đúng tham chiếu:**\n\nKhông thể tính do lỗi cú pháp")
+
