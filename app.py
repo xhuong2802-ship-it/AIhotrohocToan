@@ -33,6 +33,10 @@ def kiem_tra_bieu_thuc(input_str, ten_o="Đề bài"):
 
     return True, expr
 
+# Chuyển biểu thức SymPy sang LaTeX đẹp, giữ dạng tự nhiên giống học sinh viết
+def sang_latex(expr):
+    return sp.latex(expr, ln_notation=True)
+
 # Cấu hình tiêu đề và biểu tượng trang web
 st.set_page_config(
     page_title="Hệ thống AI Hỗ trợ Giải Toán",
@@ -53,8 +57,8 @@ with st.sidebar:
     * **Nhân:** Viết liền hoặc dùng `*` (VD: `4x` hoặc `4*x`)
     * **Hàm lượng giác:** `sin(x)`, `cos(x)`, `tan(x)`
     * **Căn bậc hai:** `sqrt(x)`
-    * **Logarit:** `ln(x)` hoặc `log(x)`
-    * **Hàm mũ:** `exp(x)`
+    * **Logarit:** `ln(x)` hoặc `log(x, 6)` (cơ số `6`)
+    * **Hàm mũ:** `exp(x)` hoặc `3^(2x+1)`
     """)
     st.info("💡 **Ví dụ thử nghiệm:**\n\nHàm số: `2sin(2x) + 4x`\n\nĐáp án sai: `4cos(x) + 4`")
 
@@ -64,13 +68,13 @@ col1, col2 = st.columns(2)
 
 with col1:
     expression = st.text_input(
-        "Nhập hàm số f(x):", 
+        "Nhập hàm số f(x):",
         placeholder="Ví dụ: 2sin(2x) + 4x"
     )
 
 with col2:
     student_answer = st.text_input(
-        "Nhập đạo hàm f'(x) của em:", 
+        "Nhập đạo hàm f'(x) của em:",
         placeholder="Ví dụ: 4cos(2x) + 4"
     )
 
@@ -80,44 +84,50 @@ if st.button("🔍 Kiểm tra kết quả", type="primary", use_container_width=
         st.warning("⚠️ Vui lòng nhập đầy đủ cả hàm số f(x) và đáp án đạo hàm f'(x)!")
     else:
         # 1. Kiểm tra cú pháp ô đề bài f(x)
-        de_hop_le, thong_bao_de = kiem_tra_bieu_thuc(expression, "Đề bài hàm số f(x)")
+        de_hop_le, expr_de = kiem_tra_bieu_thuc(expression, "Đề bài hàm số f(x)")
         if not de_hop_le:
-            st.warning(thong_bao_de)
+            st.warning(expr_de)
             st.stop()
 
         # 2. Kiểm tra cú pháp ô bài làm f'(x)
-        bai_hop_le, thong_bao_bai = kiem_tra_bieu_thuc(student_answer, "Bài làm đạo hàm f'(x)")
+        bai_hop_le, expr_bai = kiem_tra_bieu_thuc(student_answer, "Bài làm đạo hàm f'(x)")
         if not bai_hop_le:
-            st.warning(thong_bao_bai)
+            st.warning(expr_bai)
             st.stop()
 
         # 3. Cả hai ô đều đúng cú pháp -> Tiến hành chấm bài và phân loại lỗi
         result = check_derivative(expression, student_answer)
-        
+        x = sp.Symbol('x')
+        # Giữ nguyên dạng đạo hàm trực tiếp (không simplify) để khớp cách viết của học sinh
+        expr_dung = sp.diff(expr_de, x)
+
         st.markdown("---")
         st.write("### 2. Kết quả phân tích và phản hồi")
-        
+
         # Trường hợp 1: Đáp án đúng
         if result['correct']:
             st.success(f"✅ **{result['message']}**")
-            st.write(f"**Đáp án của em:** `{result['student_answer']}`")
-            st.write(f"**Đáp án tham chiếu:** `{result['correct_answer']}`")
+            st.write("**Đáp án của em:**")
+            st.latex(sang_latex(expr_bai))
+            st.write("**Đáp án tham chiếu:**")
+            st.latex(sang_latex(expr_dung))
             st.balloons() # Hiệu ứng chúc mừng nhẹ
-            
+
         # Trường hợp 2: Đáp án sai
         else:
             st.error(f"❌ **{result['message']}**")
-            
+
             # Hiển thị thông tin phân loại lỗi nổi bật
             st.warning(f"🔎 **Phân loại lỗi phát hiện được:** {result['error_type']}")
-            
+
             # So sánh bài làm và đáp án đúng
             res_col1, res_col2 = st.columns(2)
             with res_col1:
-                st.info(f"**Bài làm của em:**\n\n`{result['student_answer']}`")
+                st.info("**Bài làm của em:**")
+                st.latex(sang_latex(expr_bai))
             with res_col2:
                 if result['correct_answer'] is not None:
-                    st.success(f"**Đáp án đúng tham chiếu:**\n\n`{result['correct_answer']}`")
+                    st.success("**Đáp án đúng tham chiếu:**")
+                    st.latex(sang_latex(expr_dung))
                 else:
                     st.error("**Đáp án đúng tham chiếu:**\n\nKhông thể tính do lỗi cú pháp")
-
